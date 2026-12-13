@@ -1,0 +1,8 @@
+{
+	"user": "itsneufox",
+	"repo": "pp_mysql",
+	"dependencies": [
+		"IS4Code/PawnPlus",
+		"pBlueG/SA-MP-MySQL:R41-4"
+	]
+}
