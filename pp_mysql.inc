@@ -65,14 +65,17 @@ public PP_MySQLDone(Handle:taskHandle)
 	return 1;
 }
 
-forward PP_MySQLError(errorid, const error[], const callback[], const query[], handle);
-public PP_MySQLError(errorid, const error[], const callback[], const query[], handle)
+forward PP_MySQLError(errorid, const error[], callback[], const query[], handle);
+public PP_MySQLError(errorid, const error[], callback[], const query[], handle)
 {
 	new Handle:taskHandle, name[3];
 	if (!amx_try_decode_value(callback, taskHandle)) return 0;
 	// Another library could also put a value in the name.
 	name = amx_encode_value_public_name("PP_MySQLDone", taskHandle);
 	if (strcmp(callback, name)) return 0;
+
+	// The name is unreadable. Replace it for every OnQueryError after this one, for their logs.
+	strcopy(callback, "await_query", strlen(callback) + 1);
 
 	if (handle_linked(taskHandle)) task_set_error(Task:handle_get(taskHandle), amx_err_exit);
 	handle_release(taskHandle);

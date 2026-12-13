@@ -34,9 +34,10 @@ stock Value()
 }
 
 // Stops OnQueryError before the script's own one, like a hook can do.
-forward StopError(errorid, const error[], const callback[], const query[], handle);
-public StopError(errorid, const error[], const callback[], const query[], handle)
+forward StopError(&ret, errorid, const error[], const callback[], const query[], handle);
+public StopError(&ret, errorid, const error[], const callback[], const query[], handle)
 {
+    Check(!strcmp(callback, "await_query") || !strcmp(callback, "PlainDone"), "a readable name in another handler");
     return stopErrors;
 }
 
@@ -57,6 +58,7 @@ new plainErrors;
 public OnQueryError(errorid, const error[], const callback[], const query[], MySQL:handle)
 {
     if (!strcmp(callback, "PlainDone")) plainErrors++;
+    else Check(!strcmp(callback, "await_query"), "a readable name in OnQueryError");
     return 1;
 }
 #endif

@@ -51,7 +51,7 @@ With `parallel`, the query runs like `mysql_pquery` instead of `mysql_tquery`. D
 * The result is active until the next time your code waits for something, or until the function ends. Read what you need before that. You don't have to delete it
 * Waiting also pauses the functions that called yours, up to the callback. That callback returns 0 to the server right away, so don't wait in a callback where the result matters, such as `OnPlayerText`
 * Things may have changed while you waited. Check them again, for example if the player is still in the same menu
-* `OnQueryError` is still called, so you can log errors there
+* `OnQueryError` is still called, so you can log errors there. Its `callback` is `await_query` for every query of this library
 
 ## Differences from pawn-plus-mysql
 
