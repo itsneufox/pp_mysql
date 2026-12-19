@@ -61,7 +61,6 @@ def program(name):
 
 @contextlib.contextmanager
 def database():
-    """Start an empty MariaDB server, and return its port."""
     with tempfile.TemporaryDirectory(prefix="pp_mysql-db-", ignore_cleanup_errors=True) as temporary:
         data = Path(temporary) / "data"
         subprocess.run(
@@ -109,7 +108,7 @@ def compile_script(args, server_root, source, output, defines=None):
         [
             str(server_root / f"qawno/pawncc{EXECUTABLE}"), str(source), f"-i{LIBRARY}", f"-i{LIBRARY / 'tests'}",
             *(f"-i{directory.resolve()}" for directory in args.include_dir),
-            *(f"{name}={value or 1}" for name, value in (defines or {}).items()),
+            *(f"{name}={1 if value is None else value}" for name, value in (defines or {}).items()),
             "-;+", "-(+", "-d3", "-Z+", f"-o{output}",
         ],
         cwd=server_root, env=environment, capture_output=True, text=True, timeout=120,

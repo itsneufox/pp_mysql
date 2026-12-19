@@ -63,9 +63,37 @@ public OnQueryError(errorid, const error[], const callback[], const query[], MyS
 }
 #endif
 
+stock bool:RoundTrip(const value[])
+{
+    new escaped[64], query[128], result[64], hex[64], length;
+    static const digits[] = "0123456789ABCDEF";
+    if (!mysql_escape_value_s(db, str_new(value), escaped)) return false;
+    format(query, sizeof query, "SELECT HEX(CONVERT('%s' USING binary))", escaped);
+    if (!await_query(db, query)) return false;
+    cache_get_value_index(0, 0, result);
+    for (new i; value[i]; i++)
+    {
+        hex[length++] = digits[(value[i] >> 4) & 0xF];
+        hex[length++] = digits[value[i] & 0xF];
+    }
+    return !strcmp(result, hex);
+}
+
 forward Basics();
 public Basics()
 {
+    new escaped[5], wide[] = {300, 0}, embedded[] = {65, 0, 66};
+    Check(mysql_escape_value_s(db, str_new("abcd"), escaped) && !strcmp(escaped, "abcd"), "exact fit");
+    Check(!mysql_escape_value_s(db, str_new("a'b'"), escaped) && !escaped[0], "escape overflow");
+    Check(!mysql_escape_value_s(db, str_new(wide), escaped) && !escaped[0], "non-byte cell");
+    Check(!mysql_escape_value_s(db, str_new_arr(embedded), escaped) && !escaped[0], "embedded zero");
+    Check(mysql_escape_value_s(db, str_new(""), escaped) && !escaped[0], "empty value");
+    Check(RoundTrip("a'b\\c\"d"), "an escaped value comes back unchanged");
+    new charset[32];
+    mysql_get_charset(charset, sizeof charset, db);
+    Check(mysql_set_charset("gbk", db) != 0, "set the gbk charset");
+    Check(RoundTrip("\xBF;' OR 1=1 -- "), "a gbk lead byte in front of a quote");
+    Check(mysql_set_charset(charset, db) != 0, "restore the charset");
     Check(await_query(db, "SELECT 42"), "a query works");
     Check(Value() == 42, "the result is active", Value());
     Check(!await_query(db, "this is not SQL"), "a wrong query returns false");
@@ -80,7 +108,6 @@ public Basics()
     // A function in between also waits.
     Check(Doubled(21) == 42, "a function that returns a result");
 
-    // PawnPlus strings, and tasks.
     Check(await_query_s(db, str_format("SELECT %d", 44)) && Value() == 44, "a PawnPlus string", Value());
     Check(!await_query_s(db, str_new("wrong")), "a wrong query in a PawnPlus string");
     await mysql_aquery(db, "SELECT 45");
@@ -119,7 +146,6 @@ public One(index)
     Check(success == (kind != 0), "result of its own query", index);
     if (success) Check(Value() == index, "value of its own query", index);
 
-    // And once more, after the first one.
     format(query, sizeof query, "SELECT %d", index + 100000);
     Check(await_query(handle, query) && Value() == index + 100000, "second query", index);
     finished++;

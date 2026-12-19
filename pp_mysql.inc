@@ -16,10 +16,31 @@
 	#define MYSQL_ASYNC_DEFAULT_PARALLEL false
 #endif
 
-// The natives of the MySQL plugin, for PawnPlus strings.
+// MySQL plugin natives that take PawnPlus strings.
 native Cache:mysql_query_s(MySQL:handle, ConstAmxString:query, bool:use_cache = true) = mysql_query;
 native mysql_tquery_s(MySQL:handle, ConstAmxString:query, const callback[] = "", const format[] = "", {MySQL,Float,_}:...) = mysql_tquery;
 native mysql_pquery_s(MySQL:handle, ConstAmxString:query, const callback[] = "", const format[] = "", {MySQL,Float,_}:...) = mysql_pquery;
+
+// For a value inside single quotes.
+stock bool:mysql_escape_value_s(MySQL:handle, ConstString:value, output[], size = sizeof output)
+{
+	if (size <= 0) return false;
+	output[0] = 0;
+	new length = str_len(value);
+	if (length < 0 || length >= size) return false;
+	for (new i; i < length; i++)
+	{
+		new ch = str_getc(value, i);
+		if (ch < 1 || ch > 255) return false;
+	}
+	str_get(value, output, size);
+	if (mysql_escape_string(output, output, size, handle) < 0)
+	{
+		output[0] = 0;
+		return false;
+	}
+	return true;
+}
 
 // Changes whenever somebody joins or leaves, to recognise a new player with the same id.
 static stock PP_MySQLSession[MAX_PLAYERS];
@@ -54,12 +75,11 @@ public PP_MySQLDisconnect(playerid, reason)
 	return 0;
 }
 
-// The name of the callback contains the handle of the task. OnQueryError gets the same name,
-// and that is how it knows which query failed.
+// The callback name encodes the task handle. OnQueryError gets the same name, so it can find the task.
 forward PP_MySQLDone(Handle:taskHandle);
 public PP_MySQLDone(Handle:taskHandle)
 {
-	// The waiting code continues inside this call, while the result of the query is active.
+	// The waiting code resumes inside this call, while the cache is active.
 	if (handle_linked(taskHandle)) task_set_result(Task:handle_get(taskHandle), true);
 	handle_release(taskHandle);
 	return 1;
@@ -74,7 +94,7 @@ public PP_MySQLError(errorid, const error[], callback[], const query[], handle)
 	name = amx_encode_value_public_name("PP_MySQLDone", taskHandle);
 	if (strcmp(callback, name)) return 0;
 
-	// The name is unreadable. Replace it for every OnQueryError after this one, for their logs.
+	// Readable name for the OnQueryError handlers after this one.
 	strcopy(callback, "await_query", strlen(callback) + 1);
 
 	if (handle_linked(taskHandle)) task_set_error(Task:handle_get(taskHandle), amx_err_exit);
@@ -82,13 +102,11 @@ public PP_MySQLError(errorid, const error[], callback[], const query[], handle)
 	return 0;
 }
 
-// Returns a task that is done when the query is done, or faulted when it failed.
 stock Task:mysql_aquery_s(MySQL:handle, ConstAmxString:query, bool:parallel = MYSQL_ASYNC_DEFAULT_PARALLEL)
 {
 	new Task:task = task_new(), Handle:taskHandle = handle_new(task, .weak = true), name[3];
 	name = amx_encode_value_public_name("PP_MySQLDone", taskHandle);
 
-	// Keep the handle until the query is done.
 	handle_acquire(taskHandle);
 	new sent;
 	if (parallel) sent = mysql_pquery_s(handle, query, name, "d", _:taskHandle);
@@ -106,9 +124,6 @@ stock Task:mysql_aquery(MySQL:handle, const query[], bool:parallel = MYSQL_ASYNC
 	return mysql_aquery_s(handle, str_new(query), parallel);
 }
 
-// Runs a query and waits for it, without blocking the server.
-// true: the query worked, and its result is active.
-// false: it failed, or the player isn't connected anymore.
 stock bool:await_query_s(MySQL:handle, ConstAmxString:query, playerid = INVALID_PLAYER_ID, bool:parallel = MYSQL_ASYNC_DEFAULT_PARALLEL)
 {
 	new session;
