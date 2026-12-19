@@ -87,8 +87,10 @@ It returns `false`, with an empty `escaped`, when the value has a cell that is 0
 
 ## Tests
 
+With [pp_kit_tests](https://github.com/itsneufox/pp_kit_tests), on Linux:
+
 ```bash
-python3 tests/run.py --server-root /path/to/openmp-server --include-dir /path/to/includes
+python3 pp_kit_tests/run.py pp_mysql
 ```
 
 This needs MariaDB to be installed. The tests start their own temporary, empty database, and never connect to another one. They only run on Linux.

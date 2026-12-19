@@ -1,4 +1,4 @@
-// Run by run.py, which starts a temporary database and passes its port as TEST_PORT.
+// tests.py starts a temporary database and passes its port as TEST_PORT.
 #define PP_SYNTAX_AWAIT
 #include <open.mp>
 #include <pp_mysql>
